@@ -53,7 +53,7 @@ nav a.on{background:#fff;color:var(--red)}
 <div class="demo">Demo store with sample cards and prices · no payment is taken · <button id="reset" style="background:none;border:0;color:var(--tag);text-decoration:underline;cursor:pointer;font-size:13px">reset demo</button></div>
 <header class="top"><div class="wrap">
   <a class="logo" href="#shop"><i></i>Holo House Cards</a>
-  <nav id="nav"><a href="#shop">Shop</a><a href="#request">Request a card</a><a href="#track">My request</a><a href="#admin">Admin</a><a href="#about">About</a></nav>
+  <nav id="nav"><a href="#shop">Shop</a><a href="#request">Request a card</a><a href="#track">My request</a><a href="#admin">Admin</a></nav>
 </div></header>
 
 <!-- SHOP -->
@@ -233,17 +233,7 @@ td input,td select{min-height:36px;padding:6px 8px;font-size:15px}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;font-weight:600}
 .flow span{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px}.flow em{font-style:normal;color:var(--red)}
 </style>
-<section id="v-about" class="band" hidden><div class="wrap">
-  <h2>About this project</h2>
-  <p class="muted" style="max-width:68ch">A full storefront for a trading card shop: customers browse and order cards, request cards that aren't in stock, and the owner runs everything from one admin page. Prices follow the market automatically, so the owner never types a price by hand.</p>
-  <div class="flow"><span>Customer</span><em>→</em><span>Storefront</span><em>→</em><span>Node server</span><em>→</em><span>Telegram alert to owner</span></div>
-  <div class="hgrid">
-    <div class="panel"><h3>Automatic pricing</h3><ul><li>Prices pulled from the PriceCharting API</li><li>One markup % for the whole shop, override per card</li><li>Condition pricing and rounding rules</li><li>USD to SGD conversion</li></ul></div>
-    <div class="panel"><h3>Orders & requests</h3><ul><li>Cart with live stock limits</li><li>Card request form with status page for customers</li><li>Owner replies with a price, customer accepts in one tap</li></ul></div>
-    <div class="panel"><h3>Owner tools</h3><ul><li>Add stock by typing a card name</li><li>Order pipeline: new → confirmed → paid → collected</li><li>Cancelled orders return stock automatically</li><li>Instant Telegram alerts</li></ul></div>
-    <div class="panel"><h3>Built to hand over</h3><ul><li>Domain, hosting and bot in the client's own accounts</li><li>Deploys from GitHub to Railway or Render</li><li>Works on phones first</li></ul></div>
-  </div>
-</div></section>
+
 
 <style>
 .foot{background:#18151a;color:#f3eff2;padding:28px max(5vw,16px);margin-top:24px}
@@ -252,7 +242,7 @@ td input,td select{min-height:36px;padding:6px 8px;font-size:15px}
 .foot a.tgl svg{width:20px;height:20px}
 </style>
 <footer class="foot"><div class="wrap">
-    <div><span style="opacity:.75;font-size:14px"> Demo store, sample data</span></div>
+  <div><span style="opacity:.75;font-size:14px">Designed and built by @thurutun · Demo store, sample data</span></div>
   <a class="tgl" href="https://t.me/thurutun" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></svg>Send me a text on Telegram @thurutun</a>
 </div></footer>
 
@@ -317,7 +307,7 @@ const price=c=>rnd(c.mkt*S.settings.rate*(1+mkOf(c)/100)*(S.settings.cond[c.cond
 const getS=id=>S.stock.find(x=>x.id===id);
 
 /* routing */
-const views=['shop','request','track','admin','about'];
+const views=['shop','request','track','admin'];
 const route=()=>{const h=location.hash.slice(1);const v=views.includes(h)?h:'shop';views.forEach(x=>$('#v-'+x).hidden=x!==v);$$('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));$('#cartbtn').hidden=v!=='shop';if(v==='admin')renderAdmin();try{window.scrollTo(0,0)}catch(e){}};
 addEventListener('hashchange',route);
 
