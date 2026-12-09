@@ -27,7 +27,7 @@ function limited(ip) {
 
 function send(res, code, body, type = 'application/json') {
   res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
-  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+    res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
 async function notify(req, res) {
