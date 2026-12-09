@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holo House Cards</title>
+<meta name="description" content="Pokémon singles priced from the live market. Browse, order, or request a card.">
+<meta name="claude:search" content="A Pokémon card shop website. Customers browse cards priced automatically from PriceCharting plus the shop's markup, add them to a cart, place an order, or request a card that isn't listed. An admin side sets the markup percentage, adds stock pulled from PriceCharting with per-card adjustments, handles orders and card requests, and shows mock Telegram alerts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly local card shop, clear about prices.
+   IDEA: a shop display case — every card sits in a sleeve with a price tag.
+   PICTURE: the live card grid itself.
+   COLOUR and TYPE: cherry red field, ink black, sunny yellow tag; Rubik + Inter.
+   LAYOUT: red header with nav, card grid first, cart drawer, admin behind its own tab. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#141215);--panel:light-dark(#fff,#1f1c21);--ink:light-dark(#18151a,#f3eff2);--mute:light-dark(#6b6670,#a59fa9);--line:light-dark(#e4e1dc,#332e36);--red:#d6283e;--tag:#ffd23f;--ok:light-dark(#11804a,#47d18c);--blue:light-dark(#2463d6,#7aa7ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,46px);font-weight:800}h2{font-size:26px;font-weight:700}h3{font-size:18px;font-weight:700}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.red{background:var(--red);color:#fff}.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.muted{color:var(--mute)}.small{font-size:14px}.note{font-size:13px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--line);white-space:nowrap}
+.pill.hot{background:var(--tag);color:#18151a}.pill.new{background:var(--red);color:#fff}.pill.ok{background:var(--ok);color:#fff}.pill.blue{background:var(--blue);color:#fff}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff;padding:14px max(5vw,16px)}
+.top .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px Rubik,sans-serif;color:#fff;text-decoration:none;margin-right:auto}
+.logo i{width:34px;height:34px;border-radius:50%;background:linear-gradient(#fff 0 46%,#18151a 46% 54%,var(--tag) 54%);border:3px solid #18151a;display:block}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;font-weight:600;padding:9px 14px;border-radius:10px;white-space:nowrap}
+nav a.on{background:#fff;color:var(--red)}
+.demo{background:#18151a;color:#f3eff2;font-size:13px;text-align:center;padding:6px 16px}
+</style>
+<div class="demo">Demo store with sample cards and prices · no payment is taken · <button id="reset" style="background:none;border:0;color:var(--tag);text-decoration:underline;cursor:pointer;font-size:13px">reset demo</button></div>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#shop"><i></i>Holo House Cards</a>
+  <nav id="nav"><a href="#shop">Shop</a><a href="#request">Request a card</a><a href="#track">My request</a><a href="#admin">Admin</a><a href="#about">About</a></nav>
+</div></header>
+
+<!-- SHOP -->
+<style>
+.hero{display:flex;gap:20px;align-items:end;flex-wrap:wrap;margin-bottom:18px}
+.hero>div:first-child{flex:1 1 380px}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:8px}
+@media(max-width:700px){.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.filters input{grid-column:1/-1}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.art{aspect-ratio:5/7;border-radius:10px;position:relative;overflow:hidden;display:grid;place-items:center;color:#fff;font:800 54px Rubik;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.art::before{content:"";position:absolute;inset:8px;border:3px solid rgba(255,255,255,.55);border-radius:6px}
+.art::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.45) 45%,transparent 60%)}
+.art .pill{position:absolute;top:14px;left:14px;z-index:1;font:600 12px Inter}
+.nm{font-weight:600;line-height:1.3}
+.pr{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-top:auto}
+.tag{background:var(--tag);color:#18151a;border-radius:10px 4px 4px 10px;padding:4px 10px 4px 16px;position:relative;font:800 20px Rubik;white-space:nowrap}
+.tag::before{content:"";position:absolute;left:5px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--panel)}
+.ref{font-size:12px;color:var(--mute);line-height:1.35}
+.empty{padding:40px;text-align:center;color:var(--mute);grid-column:1/-1}
+</style>
+<main id="v-shop" class="band"><div class="wrap">
+  <div class="hero">
+    <div><h1>Pokémon singles, fairly priced</h1><p class="muted" style="margin:8px 0 0">Every price follows the live market on PriceCharting. Add cards to your cart, place your order, and pay by PayNow when we confirm.</p></div>
+    <a class="btn ghost" href="#request">Can't find a card? Request it</a>
+  </div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search by name, set or number" aria-label="Search">
+    <select id="fset" aria-label="Set"></select>
+    <select id="fsort" aria-label="Sort"><option value="hot">Featured first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name A–Z</option></select>
+  </div>
+  <p class="note" style="margin:0 0 14px">Sample stock and prices for this demo.</p>
+  <div class="grid" id="list"></div>
+</div></main>
+
+<!-- CART -->
+<style>
+.cartbtn{position:fixed;right:16px;bottom:16px;z-index:20;background:var(--red);color:#fff;border:0;border-radius:99px;padding:12px 20px;font:700 16px Rubik;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;min-height:48px}
+.cartbtn b{background:#fff;color:var(--red);border-radius:99px;padding:0 8px;margin-left:6px}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(440px,100%);background:var(--panel);z-index:40;box-shadow:-10px 0 40px rgba(0,0,0,.3);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .25s}
+.drawer.open{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.db{padding:16px 20px;overflow:auto;flex:1}
+.ci{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.qty{display:flex;gap:6px;align-items:center}.qty button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer}
+.total{font:800 30px Rubik;white-space:nowrap}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:39}
+.done{border:2px solid var(--ok);border-radius:14px;padding:18px;margin-top:14px}.done code{font:700 20px Rubik}
+</style>
+<button class="cartbtn" id="cartbtn">Cart <b id="ccount">0</b></button>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Cart">
+  <div class="dh"><h2>Your cart</h2><button class="btn ghost sm" id="cclose">Close</button></div>
+  <div class="db">
+    <div id="citems"></div>
+    <div id="cform">
+      <p class="muted small" style="margin:14px 0 0">Total</p><div class="total" id="ctotal">S$0.00</div>
+      <form id="orderform" style="display:grid;gap:10px;margin-top:14px">
+        <div><label for="on">Name</label><input id="on" required></div>
+        <div><label for="oc">Telegram handle or phone</label><input id="oc" required placeholder="@username or 9123 4567"></div>
+        <div><label for="om">Collection</label><select id="om"><option>Self-collect</option><option>Meet-up</option><option>Mail (tracked)</option></select></div>
+        <button class="btn red" type="submit">Place order</button>
+        <p class="note" style="margin:0">We'll confirm on Telegram and send PayNow details. Cards are held for 24 hours.</p>
+      </form>
+    </div>
+  </div>
+</aside>
+
+<!-- REQUEST -->
+<style>
+.qwrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.qwrap{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:14px}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}
+.steps i{width:36px;height:36px;border-radius:50%;background:var(--tag);color:#18151a;font:800 16px/36px Rubik;text-align:center;font-style:normal}
+</style>
+<section id="v-request" class="band" hidden><div class="wrap qwrap">
+  <form id="rform" class="panel" style="display:grid;gap:12px">
+    <h2>Request a card</h2>
+    <p class="muted" style="margin:0">Looking for something that isn't in the shop? Tell us and we'll find it and send you a price on Telegram.</p>
+    <div class="grid2">
+      <div><label for="rn">Card name</label><input id="rn" required placeholder="e.g. Umbreon VMAX"></div>
+      <div><label for="rs">Set and number</label><input id="rs" placeholder="e.g. Evolving Skies 215/203"></div>
+      <div><label for="rc">Condition wanted</label><select id="rc"><option>Near Mint</option><option>Lightly Played is fine</option><option>Any condition</option><option>Graded (PSA/BGS/CGC)</option></select></div>
+      <div><label for="rl">Language</label><select id="rl"><option>English</option><option>Japanese</option><option>Other</option></select></div>
+      <div><label for="rq">Quantity</label><input id="rq" type="number" min="1" value="1"></div>
+      <div><label for="rb">Budget (optional)</label><input id="rb" placeholder="S$"></div>
+    </div>
+    <div><label for="rx">Notes</label><textarea id="rx" rows="3" placeholder="Anything we should know"></textarea></div>
+    <div class="grid2">
+      <div><label for="rname">Your name</label><input id="rname" required></div>
+      <div><label for="rcon">Telegram handle or phone</label><input id="rcon" required placeholder="@username"></div>
+    </div>
+    <button class="btn red" type="submit">Send request</button>
+    <div id="rdone"></div>
+  </form>
+  <div>
+    <h3>How requests work</h3>
+    <ol class="steps">
+      <li><i>1</i><div><b>You tell us the card</b><br><span class="muted small">Name, condition and budget.</span></div></li>
+      <li><i>2</i><div><b>We get a Telegram alert</b><br><span class="muted small">The shop checks stock and PriceCharting.</span></div></li>
+      <li><i>3</i><div><b>We reply with a price</b><br><span class="muted small">On Telegram, and on the My request page.</span></div></li>
+      <li><i>4</i><div><b>Accept and collect</b><br><span class="muted small">Pay by PayNow, then self-collect, meet up or mail.</span></div></li>
+    </ol>
+  </div>
+</div></section>
+
+<!-- TRACK -->
+<section id="v-track" class="band" hidden><div class="wrap" style="max-width:620px">
+  <h2>Check your request</h2>
+  <form id="tform" style="display:flex;gap:10px;margin:14px 0"><input id="tid" placeholder="Request number, e.g. R-1001" required aria-label="Request number"><button class="btn">Check</button></form>
+  <div id="tres"></div>
+</div></section>
+
+<!-- ADMIN -->
+<style>
+.qp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin-top:16px}
+@media(max-width:700px){.qp{grid-template-columns:minmax(0,1fr)}}
+.stp{display:flex;align-items:center;gap:6px}.stp button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font:700 20px Rubik;cursor:pointer}
+.stp input{width:76px;text-align:center;font:800 20px Rubik;padding:6px}.stp span{font-weight:700}
+.stw label{font-size:13px;color:var(--mute)}
+.ex{background:var(--tag);color:#18151a;border-radius:12px;padding:12px 14px;font-weight:600;grid-column:1/-1}
+.atabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:16px 0 18px}
+.atabs button{border:0;background:none;padding:10px 14px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;min-height:44px;color:var(--mute)}
+.atabs button.on{color:var(--ink);border-color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}.stat b{display:block;font:800 26px Rubik;white-space:nowrap}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input,td select{min-height:36px;padding:6px 8px;font-size:15px}
+.scroll{overflow-x:auto}
+.qcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:12px}
+@media(max-width:700px){.qcard{grid-template-columns:minmax(0,1fr)}}
+.sugg{display:grid;gap:6px;margin-top:8px}
+.sugg button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;min-height:44px}
+.sugg button:hover{border-color:var(--red)}
+.pick{border:2px solid var(--red);border-radius:14px;padding:16px;margin-top:12px;display:grid;gap:14px}
+.row2{display:flex;gap:20px;flex-wrap:wrap;align-items:end}.row2 select,.row2 .qin{width:140px}
+.prev{display:flex;gap:10px;flex-wrap:wrap}.prev div{background:var(--bg);border-radius:10px;padding:8px 12px}.prev b{display:block;font:800 22px Rubik}
+.cb{width:22px;min-height:22px}
+</style>
+<section id="v-admin" class="band" hidden><div class="wrap">
+  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end">
+    <div><h2>Shop admin</h2><p class="note" style="margin:4px 0 0">Password-protected in the real site.</p></div>
+    <button class="btn ghost" id="tgopen2">Open Telegram alerts</button>
+  </div>
+  <div class="panel qp">
+    <div><h3>Pricing rule</h3><p class="note" style="margin:4px 0 0">Every card is priced from PriceCharting plus this markup. You can change it for single cards in Stock.</p></div>
+    <div class="stw"><label>Sell at PriceCharting +</label><div class="stp" data-k="mk"><button type="button" data-d="-1" aria-label="Lower">−</button><input type="number" aria-label="Markup %"><span>%</span><button type="button" data-d="1" aria-label="Higher">+</button></div></div>
+    <div class="ex" id="qpex"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="atabs" id="atabs"><button data-t="orders" class="on">Orders</button><button data-t="reqs">Card requests</button><button data-t="stock">Stock</button><button data-t="settings">Other settings</button></div>
+  <div id="a-orders"></div>
+  <div id="a-reqs" hidden></div>
+  <div id="a-stock" hidden>
+    <div class="panel" style="margin-bottom:16px">
+      <label for="an">Add stock: type a card name to pull it from PriceCharting</label>
+      <input id="an" type="search" autocomplete="off" placeholder="e.g. Espeon, Charizard, 151">
+      <div id="sugg" class="sugg"></div>
+      <div id="pick"></div>
+      <p class="note" style="margin:8px 0 0">Set, number and price fill in automatically. Sample catalogue in this demo.</p>
+    </div>
+    <p class="note" style="margin:0 0 10px">Leave a markup box empty to use your main pricing rule. Prices update when PriceCharting does.</p>
+    <div class="scroll"><table id="ctable"></table></div>
+  </div>
+  <div id="a-settings" hidden></div>
+</div></section>
+
+<!-- HANDOVER -->
+<style>
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px}
+.hgrid ul{margin:8px 0 0;padding-left:18px}.hgrid li{margin:4px 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;font-weight:600}
+.flow span{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px}.flow em{font-style:normal;color:var(--red)}
+</style>
+<section id="v-about" class="band" hidden><div class="wrap">
+  <h2>About this project</h2>
+  <p class="muted" style="max-width:68ch">A full storefront for a trading card shop: customers browse and order cards, request cards that aren't in stock, and the owner runs everything from one admin page. Prices follow the market automatically, so the owner never types a price by hand.</p>
+  <div class="flow"><span>Customer</span><em>→</em><span>Storefront</span><em>→</em><span>Node server</span><em>→</em><span>Telegram alert to owner</span></div>
+  <div class="hgrid">
+    <div class="panel"><h3>Automatic pricing</h3><ul><li>Prices pulled from the PriceCharting API</li><li>One markup % for the whole shop, override per card</li><li>Condition pricing and rounding rules</li><li>USD to SGD conversion</li></ul></div>
+    <div class="panel"><h3>Orders & requests</h3><ul><li>Cart with live stock limits</li><li>Card request form with status page for customers</li><li>Owner replies with a price, customer accepts in one tap</li></ul></div>
+    <div class="panel"><h3>Owner tools</h3><ul><li>Add stock by typing a card name</li><li>Order pipeline: new → confirmed → paid → collected</li><li>Cancelled orders return stock automatically</li><li>Instant Telegram alerts</li></ul></div>
+    <div class="panel"><h3>Built to hand over</h3><ul><li>Domain, hosting and bot in the client's own accounts</li><li>Deploys from GitHub to Railway or Render</li><li>Works on phones first</li></ul></div>
+  </div>
+</div></section>
+
+<style>
+.foot{background:#18151a;color:#f3eff2;padding:28px max(5vw,16px);margin-top:24px}
+.foot .wrap{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.foot a.tgl{display:inline-flex;gap:10px;align-items:center;background:#2aa1da;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px;min-height:44px}
+.foot a.tgl svg{width:20px;height:20px}
+</style>
+<footer class="foot"><div class="wrap">
+  <div><b style="font:800 18px Rubik">Want a site like this for your shop?</b><br><span style="opacity:.75;font-size:14px">Designed and built by @thurutun · Demo store, sample data</span></div>
+  <a class="tgl" href="https://t.me/thurutun" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></svg>Send me a text on Telegram @thurutun</a>
+</div></footer>
+
+<!-- TELEGRAM MOCK -->
+<style>
+.tg{position:fixed;right:16px;bottom:80px;width:min(360px,calc(100% - 32px));height:min(520px,70vh);background:light-dark(#dfe9d8,#0e1621);border-radius:18px;z-index:45;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+.tgh{background:#2aa1da;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.tgh i{width:34px;height:34px;border-radius:50%;background:var(--tag);display:block}
+.tgb{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{background:light-dark(#fff,#182533);color:var(--ink);border-radius:12px 12px 12px 4px;padding:10px 12px;font-size:14px;max-width:92%;white-space:pre-line}
+.msg .t{display:block;text-align:right;font-size:11px;color:var(--mute)}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2aa1da;color:#fff;padding:12px 18px;border-radius:12px;z-index:60;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px);cursor:pointer}
+</style>
+<div class="tg" id="tg" hidden>
+  <div class="tgh"><i></i><div style="flex:1"><b>Holo House Bot</b><br><small>to shop owner · demo</small></div><button class="btn sm" style="background:#fff;color:#2aa1da" id="tgclose">Close</button></div>
+  <div class="tgb" id="tgb"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='holohouse-demo-v1';
+const TYPES={fire:'#e8572a',water:'#2b7bd6',grass:'#3d9a4c',psychic:'#8b4fc9',electric:'#e0b416',dark:'#2e2a3a',dragon:'#b5892c',colorless:'#8d8a86'};
+/* stands in for the PriceCharting Pokémon catalogue (sample US$ prices) */
+const CAT=[
+  ['Charizard ex','151','199/165','SIR','fire',118],['Umbreon VMAX','Evolving Skies','215/203','Alt Art','dark',1350],
+  ['Pikachu ex','Surging Sparks','238/191','SIR','electric',265],['Mew ex','151','205/165','SIR','psychic',48],
+  ['Rayquaza VMAX','Evolving Skies','218/203','Alt Art','dragon',540],['Gengar ex','Paldean Fates','232/091','SIR','psychic',36],
+  ['Blastoise ex','151','200/165','SIR','water',52],['Venusaur ex','151','198/165','SIR','grass',44],
+  ['Umbreon V','SWSH Promos','SWSH250','Promo','dark',18],['Lugia V','Silver Tempest','186/195','Alt Art','colorless',210],
+  ['Iono','Paldea Evolved','269/193','SIR','electric',60],['Giratina V','Lost Origin','186/196','Alt Art','dragon',470],
+  ['Squirtle','151','170/165','IR','water',14],['Terapagos ex','Stellar Crown','170/142','SIR','colorless',95],
+  ['Charmander','151','168/165','IR','fire',16],['Bulbasaur','151','166/165','IR','grass',12],
+  ['Gardevoir ex','Scarlet & Violet','245/198','SIR','psychic',32],['Miraidon ex','Scarlet & Violet','244/198','SIR','electric',22],
+  ['Mewtwo VSTAR','Crown Zenith','GG44/GG70','Gallery','psychic',28],['Giratina VSTAR','Crown Zenith','GG69/GG70','Gold','dragon',120],
+  ['Espeon VMAX','Evolving Skies','270/203','Alt Art','psychic',260],['Sylveon VMAX','Evolving Skies','212/203','Alt Art','psychic',230],
+  ['Glaceon VMAX','Evolving Skies','209/203','Alt Art','water',190],['Leafeon VMAX','Evolving Skies','205/203','Alt Art','grass',170],
+  ['Charizard ex','Obsidian Flames','223/197','SIR','fire',65],['Charizard ex','Paldean Fates','234/091','SIR','fire',90],
+  ['Mew ex','Paldean Fates','232/091','SIR','psychic',30],["Lillie's Clefairy ex",'Journey Together','184/159','SIR','psychic',110],
+  ['Greninja ex','Twilight Masquerade','214/167','SIR','water',85],['Ogerpon ex','Twilight Masquerade','211/167','SIR','grass',40],
+  ['Pikachu','Crown Zenith','160/159','Secret','electric',45],['Snorlax','151','143/165','Holo','colorless',3]
+].map((c,i)=>({pc:'p'+i,name:c[0],set:c[1],num:c[2],rar:c[3],type:c[4],mkt:c[5]}));
+const seed=()=>({
+ settings:{mk:5,rate:1.35,round:'0.5',cond:{NM:100,LP:90,MP:75,HP:60},chat:'@holohouse'},
+ stock:[[0,'NM',2,1],[1,'NM',1,1],[2,'NM',1,1],[3,'NM',3,0],[4,'LP',1,1],[5,'NM',2,0],[6,'NM',1,0],[7,'NM',2,0],[9,'NM',1,1],[10,'NM',2,0],[11,'NM',1,1],[12,'NM',4,0],[13,'NM',1,0],[16,'NM',2,0],[20,'NM',1,0],[24,'NM',2,0]]
+  .map(([i,cond,qty,hot],k)=>({...CAT[i],id:'s'+k,cond,qty,hot:!!hot,mk:null,on:true})),
+ orders:[{id:'O-3041',name:'Marcus Tan',contact:'@marcust',method:'Self-collect',items:[{n:'Mew ex 205/165 (NM)',q:1,p:68}],total:68,status:'Paid',time:'8 Dec, 4:12 pm'}],
+ reqs:[{id:'R-1001',card:'Charizard Base Set Holo',set:'Base Set 4/102',cond:'Graded (PSA/BGS/CGC)',lang:'English',qty:1,budget:'S$900',notes:'PSA 7 or better',name:'Jia Hui',contact:'@jiahui_tcg',status:'New',price:'',reply:'',time:'9 Dec, 11:20 am'}],
+ tg:[{text:'🔎 Card request R-1001\nCharizard Base Set Holo · Base Set 4/102\nGraded (PSA/BGS/CGC) · English · ×1\nBudget: S$900\nFrom: Jia Hui (@jiahui_tcg)\n\nOpen admin to reply →',time:'11:20'}],
+ seq:{r:1001,o:3041,s:100},cart:[]
+});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const money=v=>'S$'+(Math.round(v*100)/100).toFixed(2);
+const now=()=>{const d=new Date();return d.toLocaleDateString('en-SG',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('en-SG',{hour:'numeric',minute:'2-digit'})};
+const hhmm=()=>new Date().toLocaleTimeString('en-SG',{hour:'2-digit',minute:'2-digit',hour12:false});
+const mkOf=c=>c.mk??S.settings.mk;
+const rnd=v=>{const r=+S.settings.round;return r?Math.ceil(v/r-1e-9)*r:v};
+const price=c=>rnd(c.mkt*S.settings.rate*(1+mkOf(c)/100)*(S.settings.cond[c.cond]??100)/100);
+const getS=id=>S.stock.find(x=>x.id===id);
+
+/* routing */
+const views=['shop','request','track','admin','about'];
+const route=()=>{const h=location.hash.slice(1);const v=views.includes(h)?h:'shop';views.forEach(x=>$('#v-'+x).hidden=x!==v);$$('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));$('#cartbtn').hidden=v!=='shop';if(v==='admin')renderAdmin();try{window.scrollTo(0,0)}catch(e){}};
+addEventListener('hashchange',route);
+
+/* shop */
+const live=()=>S.stock.filter(c=>c.on&&c.qty>0);
+const fillSets=()=>{const v=$('#fset').value;const sets=[...new Set(live().map(c=>c.set))].sort();$('#fset').innerHTML='<option value="">All sets</option>'+sets.map(s=>`<option ${s===v?'selected':''}>${esc(s)}</option>`).join('')};
+const inCart=id=>S.cart.find(x=>x.id===id)?.q||0;
+const renderList=()=>{
+ const q=$('#q').value.toLowerCase().trim(),fs=$('#fset').value,so=$('#fsort').value;
+ let L=live().filter(c=>(!fs||c.set===fs)&&(!q||(c.name+' '+c.set+' '+c.num).toLowerCase().includes(q)));
+ L.sort((a,b)=>so==='high'?price(b)-price(a):so==='low'?price(a)-price(b):so==='name'?a.name.localeCompare(b.name):(b.hot-a.hot)||price(b)-price(a));
+ $('#list').innerHTML=L.length?L.map(c=>{const left=c.qty-inCart(c.id);return`<div class="item">
+  <div class="art" style="background:${TYPES[c.type]||TYPES.colorless}">${c.hot?'<span class="pill hot">Featured</span>':''}${esc(c.name[0])}</div>
+  <div><div class="nm">${esc(c.name)}</div><div class="muted small">${esc(c.set)} · ${esc(c.num)}</div><div style="margin-top:4px"><span class="pill">${esc(c.cond)}</span> <span class="note">${c.qty} in stock</span></div></div>
+  <div class="pr"><div><div class="tag">${money(price(c))}</div><div class="ref" style="margin-top:4px">Market US$${c.mkt.toFixed(2)}</div></div>
+  <button class="btn sm add" data-id="${c.id}" ${left<1?'disabled':''}>${left<1?'In cart':'Add'}</button></div></div>`}).join(''):`<div class="empty">No cards match. <a href="#request">Request it</a> and we'll find it for you.</div>`;
+};
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.add');if(!b)return;const it=S.cart.find(x=>x.id===b.dataset.id);it?it.q++:S.cart.push({id:b.dataset.id,q:1});save();renderCart();renderList()});
+['#q','#fset','#fsort'].forEach(s=>$(s).addEventListener('input',renderList));
+
+/* cart */
+const cartTotal=()=>S.cart.reduce((t,i)=>{const c=getS(i.id);return c?t+price(c)*i.q:t},0);
+const renderCart=()=>{
+ S.cart=S.cart.filter(i=>getS(i.id));
+ $('#ccount').textContent=S.cart.reduce((t,i)=>t+i.q,0);
+ $('#citems').innerHTML=S.cart.length?S.cart.map((i,k)=>{const c=getS(i.id);return`<div class="ci"><div><b>${esc(c.name)}</b><div class="muted small">${esc(c.num)} · ${esc(c.cond)}</div></div><div style="font-weight:700;white-space:nowrap">${money(price(c)*i.q)}</div><div class="qty"><button data-k="${k}" data-d="-1" aria-label="Less">−</button>${i.q}<button data-k="${k}" data-d="1" aria-label="More" ${i.q>=c.qty?'disabled':''}>+</button></div></div>`}).join(''):'<p class="muted">Your cart is empty.</p>';
+ $('#cform').hidden=!S.cart.length;$('#ctotal').textContent=money(cartTotal());
+};
+$('#citems').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const i=S.cart[+b.dataset.k];i.q+=+b.dataset.d;if(i.q<1)S.cart.splice(+b.dataset.k,1);save();renderCart();renderList()});
+const openCart=o=>{$('#drawer').classList.toggle('open',o);$('#scrim').hidden=!o};
+$('#cartbtn').addEventListener('click',()=>openCart(true));$('#cclose').addEventListener('click',()=>openCart(false));$('#scrim').addEventListener('click',()=>openCart(false));
+$('#orderform').addEventListener('submit',e=>{e.preventDefault();
+ const id='O-'+(++S.seq.o);const items=S.cart.map(i=>{const c=getS(i.id);c.qty-=i.q;return{sid:c.id,n:`${c.name} ${c.num} (${c.cond})`,q:i.q,p:price(c)}});
+ const o={id,name:$('#on').value,contact:$('#oc').value,method:$('#om').value,items,total:items.reduce((t,i)=>t+i.p*i.q,0),status:'New',time:now()};
+ S.orders.unshift(o);S.cart=[];
+ tgSend(`🛒 New order ${id}\n${items.map(i=>`• ${i.n} ×${i.q} — ${money(i.p*i.q)}`).join('\n')}\nTotal: ${money(o.total)}\n${o.method}\nFrom: ${o.name} (${o.contact})\n\nConfirm and send PayNow details →`);
+ save();renderCart();renderList();fillSets();$('#orderform').reset();
+ $('#citems').innerHTML=`<div class="done"><b>Order placed!</b><p class="small" style="margin:6px 0 0">Your order number is <code>${esc(id)}</code>. We'll message you on Telegram with PayNow details. Cards are held for 24 hours.</p></div>`;
+});
+
+/* request */
+$('#rform').addEventListener('submit',e=>{e.preventDefault();
+ const id='R-'+(++S.seq.r);const r={id,card:$('#rn').value,set:$('#rs').value,cond:$('#rc').value,lang:$('#rl').value,qty:+$('#rq').value||1,budget:$('#rb').value,notes:$('#rx').value,name:$('#rname').value,contact:$('#rcon').value,status:'New',price:'',reply:'',time:now()};
+ S.reqs.unshift(r);
+ tgSend(`🔎 Card request ${id}\n${r.card}${r.set?' · '+r.set:''}\n${r.cond} · ${r.lang} · ×${r.qty}${r.budget?'\nBudget: '+r.budget:''}${r.notes?'\nNotes: '+r.notes:''}\nFrom: ${r.name} (${r.contact})\n\nOpen admin to reply →`);
+ save();$('#rform').reset();
+ $('#rdone').innerHTML=`<div class="done"><b>Request sent!</b><p class="small" style="margin:6px 0 0">Your request number is <code>${esc(id)}</code>. We'll reply on Telegram, or check it on the <a href="#track">My request</a> page.</p></div>`;
+});
+
+/* track */
+const pill=s=>`<span class="pill ${({New:'new',Quoted:'blue',Accepted:'ok',Paid:'ok',Collected:'ok',Confirmed:'hot'})[s]||''}">${esc(s)}</span>`;
+const findR=id=>S.reqs.find(x=>x.id.toLowerCase()===id.toLowerCase().trim());
+const renderTrack=id=>{const r=findR(id);
+ if(!r){$('#tres').innerHTML='<p class="muted">No request found with that number. Try R-1001 from the demo.</p>';return}
+ $('#tres').innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>${esc(r.card)}</h3>${pill(r.status)}</div><p class="muted small" style="margin:4px 0 12px">${esc(r.id)} · ${esc(r.cond)} · sent ${esc(r.time)}</p>
+ ${r.status==='New'?'<p>We\'ve got your request and will reply soon.</p>':r.status==='Unavailable'?`<p>Sorry, we couldn't find this card right now.${r.reply?' “'+esc(r.reply)+'”':''}</p>`:`<p style="margin:0">Our price</p><div class="total">S$${esc(r.price)}</div>${r.reply?`<p>“${esc(r.reply)}”</p>`:''}
+ ${r.status==='Quoted'?`<div style="display:flex;gap:10px;margin-top:10px"><button class="btn red" data-acc="Accepted">Accept and order</button><button class="btn ghost" data-acc="Declined">No thanks</button></div>`:''}`}</div>`;
+};
+$('#tform').addEventListener('submit',e=>{e.preventDefault();renderTrack($('#tid').value)});
+$('#tres').addEventListener('click',e=>{const b=e.target.closest('[data-acc]');if(!b)return;const r=findR($('#tid').value);r.status=b.dataset.acc;tgSend(`${r.status==='Accepted'?'✅':'❌'} ${r.name} ${r.status.toLowerCase()} your price of S$${r.price} for ${r.card} (${r.id})`);save();renderTrack(r.id)});
+
+/* admin */
+let tab='orders',pick=null;
+$('#atabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;renderAdmin()});
+const stp=(k,v,label)=>`<div class="stw"><label>${label}</label><div class="stp" data-k="${k}"><button type="button" data-d="-1" aria-label="Lower">−</button><input type="number" value="${v}" aria-label="${label}"><span>%</span><button type="button" data-d="1" aria-label="Higher">+</button></div></div>`;
+const renderQP=()=>{const s=S.settings;$('.qp .stp input').value=s.mk;$('#qpex').textContent=`If PriceCharting says US$100 → you sell at US$${(100+s.mk).toFixed(2)} (about ${money(rnd(100*s.rate*(1+s.mk/100)))}).`};
+const renderAdmin=()=>{
+ $$('#atabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));['orders','reqs','stock','settings'].forEach(t=>$('#a-'+t).hidden=t!==tab);
+ renderQP();
+ const open=S.orders.filter(o=>!['Collected','Cancelled'].includes(o.status));
+ $('#stats').innerHTML=[[S.orders.filter(o=>o.status==='New').length,'New orders'],[S.reqs.filter(r=>r.status==='New').length,'Requests to reply'],[S.stock.filter(c=>c.on).reduce((t,c)=>t+c.qty,0),'Cards in stock'],[money(S.stock.filter(c=>c.on).reduce((t,c)=>t+price(c)*c.qty,0)),'Stock value']].map(s=>`<div class="stat"><b>${s[0]}</b><span class="muted small">${s[1]}</span></div>`).join('');
+ $('#a-orders').innerHTML=S.orders.length?`<div class="scroll"><table><thead><tr><th>Order</th><th>Customer</th><th>Cards</th><th class="n">Total</th><th>Status</th></tr></thead><tbody>${S.orders.map(o=>`<tr><td><b>${esc(o.id)}</b><br><span class="note">${esc(o.time)}</span></td><td>${esc(o.name)}<br><span class="note">${esc(o.contact)} · ${esc(o.method)}</span></td><td class="small">${o.items.map(i=>`${esc(i.n)} ×${i.q}`).join('<br>')}</td><td class="n"><b>${money(o.total)}</b></td><td><select data-o="${o.id}" aria-label="Status">${['New','Confirmed','Paid','Collected','Cancelled'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No orders yet.</p>';
+ $('#a-reqs').innerHTML=S.reqs.length?S.reqs.map(r=>`<div class="panel qcard" data-r="${r.id}">
+  <div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>${esc(r.card)}</h3>${pill(r.status)}</div>
+   <p class="small" style="margin:6px 0">${esc(r.id)} · ${esc(r.set||'no set given')} · ${esc(r.cond)} · ${esc(r.lang)} · ×${r.qty}</p>
+   ${r.budget?`<p class="small" style="margin:0">Budget: <b>${esc(r.budget)}</b></p>`:''}${r.notes?`<p class="small muted" style="margin:4px 0 0">${esc(r.notes)}</p>`:''}
+   <p class="small" style="margin:8px 0 0">${esc(r.name)} · ${esc(r.contact)} · ${esc(r.time)}</p></div>
+  <div style="display:grid;gap:8px;align-content:start">
+   <div class="grid2"><div><label>Your price (S$)</label><input class="rp" type="number" step="1" value="${esc(r.price)}"></div><div><label>Status</label><select class="rs">${['New','Quoted','Accepted','Declined','Unavailable','Completed'].map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}</select></div></div>
+   <div><label>Message to customer</label><textarea class="rr" rows="2" placeholder="Found one in NM, can hold it for you till Friday">${esc(r.reply)}</textarea></div>
+   <button class="btn red rsend">Send reply</button></div></div>`).join(''):'<p class="muted">No card requests yet.</p>';
+ $('#ctable').innerHTML=`<thead><tr><th>Card</th><th>Cond.</th><th class="n">PriceCharting</th><th class="n">Markup %</th><th class="n">Your price</th><th class="n">Qty</th><th>Featured</th><th>Listed</th><th></th></tr></thead><tbody>${S.stock.map(c=>`<tr data-c="${c.id}"><td><b>${esc(c.name)}</b><br><span class="note">${esc(c.set)} · ${esc(c.num)}</span></td><td><select class="ccond" aria-label="Condition" style="width:76px">${Object.keys(S.settings.cond).map(k=>`<option ${k===c.cond?'selected':''}>${k}</option>`).join('')}</select></td><td class="n">US$${c.mkt.toFixed(2)}</td><td class="n"><input class="cmk" type="number" style="width:76px" value="${c.mk??''}" placeholder="${S.settings.mk}" aria-label="Markup %"></td><td class="n"><b>${money(price(c))}</b></td><td class="n"><input class="cq" type="number" min="0" style="width:66px" value="${c.qty}" aria-label="Quantity"></td><td><input type="checkbox" class="cb ch" ${c.hot?'checked':''} aria-label="Featured"></td><td><input type="checkbox" class="cb co" ${c.on?'checked':''} aria-label="Listed"></td><td><button class="btn ghost sm cdel">Remove</button></td></tr>`).join('')}</tbody>`;
+ const s=S.settings;
+ $('#a-settings').innerHTML=`<form class="panel" id="setform" style="display:grid;gap:14px;max-width:720px">
+  <div class="grid2"><div><label for="srate">USD → SGD rate</label><input id="srate" type="number" step="0.01" value="${s.rate}"></div>
+  <div><label for="sround">Round prices up to</label><select id="sround">${[['0','No rounding'],['0.5','Nearest 50¢'],['1','Nearest S$1']].map(([v,t])=>`<option value="${v}" ${s.round===v?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div><label for="schat">Telegram alerts go to</label><input id="schat" value="${esc(s.chat)}"></div></div>
+  <div><label>Condition pricing (% of NM price)</label><div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr))">${Object.entries(s.cond).map(([k,v])=>`<div><label class="small muted">${k}</label><input data-cond="${k}" type="number" value="${v}"></div>`).join('')}</div></div>
+  <button class="btn red" style="justify-self:start">Save settings</button><p class="note" style="margin:0">The markup % is in Pricing rule at the top of this page.</p></form>`;
+};
+const refresh=()=>{save();renderAdmin();fillSets();renderList();renderCart();renderPick()};
+$('#a-orders').addEventListener('change',e=>{const o=S.orders.find(x=>x.id===e.target.dataset.o);if(!o)return;
+ if(e.target.value==='Cancelled'&&o.status!=='Cancelled')o.items.forEach(i=>{const c=getS(i.sid);if(c)c.qty+=i.q});
+ o.status=e.target.value;refresh()});
+$('#a-reqs').addEventListener('click',e=>{if(!e.target.matches('.rsend'))return;const box=e.target.closest('[data-r]'),r=S.reqs.find(x=>x.id===box.dataset.r);
+ r.price=box.querySelector('.rp').value;r.reply=box.querySelector('.rr').value;const st=box.querySelector('.rs').value;r.status=r.price&&st==='New'?'Quoted':st;
+ save();renderAdmin();toast(`Reply sent to ${r.name} on Telegram`)});
+$('#ctable').addEventListener('change',e=>{const c=getS(e.target.closest('tr').dataset.c);if(!c)return;const t=e.target,v=t.value;
+ if(t.matches('.cmk'))c.mk=v===''?null:+v;if(t.matches('.cq'))c.qty=Math.max(0,+v||0);if(t.matches('.ccond'))c.cond=v;if(t.matches('.ch'))c.hot=t.checked;if(t.matches('.co'))c.on=t.checked;refresh()});
+$('#ctable').addEventListener('click',e=>{if(!e.target.matches('.cdel'))return;const id=e.target.closest('tr').dataset.c;S.stock=S.stock.filter(c=>c.id!==id);refresh()});
+
+/* add stock from catalogue */
+const renderSugg=()=>{const q=$('#an').value.toLowerCase().trim();if(!q){$('#sugg').innerHTML='';return}
+ const R=CAT.filter(c=>(c.name+' '+c.set+' '+c.num).toLowerCase().includes(q)).slice(0,6);
+ $('#sugg').innerHTML=R.length?R.map(c=>`<button type="button" data-add="${c.pc}"><span><b>${esc(c.name)}</b><br><span class="small muted">${esc(c.set)} · ${esc(c.num)} · ${esc(c.rar)}</span></span><span class="small" style="text-align:right;white-space:nowrap">PriceCharting<br><b>US$${c.mkt.toFixed(2)}</b></span></button>`).join(''):'<p class="note">No match in the sample catalogue. The real site searches all of PriceCharting.</p>'};
+$('#an').addEventListener('input',renderSugg);
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;pick={pc:b.dataset.add,mk:S.settings.mk,cond:'NM',qty:1,hot:false};$('#sugg').innerHTML='';renderPick()});
+const renderPick=()=>{if(!pick){$('#pick').innerHTML='';return}const c=CAT.find(x=>x.pc===pick.pc),t={...c,mk:pick.mk,cond:pick.cond};
+ $('#pick').innerHTML=`<div class="pick"><div><h3>${esc(c.name)}</h3><span class="small muted">${esc(c.set)} · ${esc(c.num)} · PriceCharting <b>US$${c.mkt.toFixed(2)}</b> ≈ ${money(c.mkt*S.settings.rate)}</span></div>
+  <div class="row2">${stp('pmk',pick.mk,'Sell at PriceCharting +')}
+   <div><label for="pcond">Condition</label><select id="pcond">${Object.keys(S.settings.cond).map(k=>`<option ${k===pick.cond?'selected':''}>${k}</option>`).join('')}</select></div>
+   <div><label for="pqty">Quantity</label><input id="pqty" class="qin" type="number" min="1" value="${pick.qty}"></div></div>
+  <div class="prev"><div><span class="small muted">Customer pays</span><b>${money(price(t))}</b></div><div><span class="small muted">Above market by</span><b>${money(price(t)-c.mkt*S.settings.rate*(S.settings.cond[pick.cond]??100)/100)}</b></div></div>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input id="phot" class="cb" type="checkbox" ${pick.hot?'checked':''}>Show as Featured</label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn red" id="padd" type="button">Add to shop</button><button class="btn ghost" id="pcancel" type="button">Cancel</button></div></div>`};
+const setPct=(k,v)=>{v=Math.max(-50,Math.min(300,Math.round(v)));if(k==='mk'){S.settings.mk=v;refresh()}else if(pick){pick.mk=v;renderPick()}};
+document.addEventListener('click',e=>{const b=e.target.closest('.stp button');if(!b)return;const d=b.closest('.stp');setPct(d.dataset.k,+d.querySelector('input').value+ +b.dataset.d)});
+document.addEventListener('change',e=>{const t=e.target,d=t.closest('.stp');if(d&&t.matches('input'))setPct(d.dataset.k,+t.value);
+ if(!pick)return;if(t.id==='phot')pick.hot=t.checked;if(t.id==='pqty')pick.qty=Math.max(1,+t.value||1);if(t.id==='pcond'){pick.cond=t.value;renderPick()}});
+$('#pick').addEventListener('click',e=>{if(e.target.id==='pcancel'){pick=null;renderPick();return}if(e.target.id!=='padd')return;
+ const c=CAT.find(x=>x.pc===pick.pc);const item={...c,id:'s'+(++S.seq.s),cond:pick.cond,qty:pick.qty,hot:pick.hot,on:true,mk:pick.mk===S.settings.mk?null:pick.mk};
+ S.stock.unshift(item);pick=null;$('#an').value='';refresh();toast(`${c.name} added to shop at ${money(price(item))}`)});
+$('#a-settings').addEventListener('submit',e=>{e.preventDefault();const s=S.settings;s.rate=+$('#srate').value||s.rate;s.round=$('#sround').value;s.chat=$('#schat').value;$$('[data-cond]').forEach(i=>s.cond[i.dataset.cond]=+i.value);refresh();toast('Settings saved')});
+
+/* telegram mock */
+const renderTg=()=>{$('#tgb').innerHTML=S.tg.map(m=>`<div class="msg">${esc(m.text)}<span class="t">${esc(m.time)}</span></div>`).join('');$('#tgb').scrollTop=1e6};
+let tt;const toast=t=>{const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,3200)};
+const tgSend=text=>{S.tg.push({text,time:hhmm()});renderTg();toast('📲 Telegram alert sent to '+S.settings.chat+' · tap to view');try{fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}).catch(()=>{})}catch(e){}};
+const openTg=()=>{$('#tg').hidden=false;renderTg()};
+$('#toast').addEventListener('click',openTg);$('#tgopen2').addEventListener('click',openTg);$('#tgclose').addEventListener('click',()=>$('#tg').hidden=true);
+$('#reset').addEventListener('click',()=>{S=seed();pick=null;refresh();toast('Demo reset')});
+
+fillSets();renderList();renderCart();route();
+}
+</script>
+</body>
+</html>
